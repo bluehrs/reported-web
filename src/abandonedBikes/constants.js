@@ -48,6 +48,25 @@ export const CONDITIONS = [
   },
 ];
 
+// The main parts of a bike that the photo analysis checks one by one. The
+// 311 conditions come from these results (see `deriveConditions`).
+export const PARTS = [
+  { key: 'frame', label: 'Frame' },
+  { key: 'front_wheel', label: 'Front wheel' },
+  { key: 'rear_wheel', label: 'Rear wheel' },
+  { key: 'handlebars', label: 'Handlebars' },
+  { key: 'seat', label: 'Seat' },
+  { key: 'pedals', label: 'Pedals and cranks' },
+  { key: 'chain', label: 'Chain' },
+];
+
+export const PART_STATUSES = [
+  { key: 'ok', label: 'Present' },
+  { key: 'missing', label: 'Missing' },
+  { key: 'damaged', label: 'Damaged' },
+  { key: 'not_visible', label: 'Not visible' },
+];
+
 // The City removes a bike only when it matches two or more conditions.
 export const MIN_CONDITIONS = 2;
 

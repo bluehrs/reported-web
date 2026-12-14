@@ -6,6 +6,8 @@ import {
   CONDITIONS,
   MAX_COLOR_BRAND_LENGTH,
   MAX_DESCRIPTION_LENGTH,
+  PART_STATUSES,
+  PARTS,
 } from './constants.js';
 
 export const MODEL = 'claude-opus-5-5';
@@ -14,10 +16,24 @@ export const MODEL = 'claude-opus-5-5';
 // more upload time and gives no more detail.
 const MAX_IMAGE_EDGE = 1568;
 
+const MAX_TARGET_BIKE_LENGTH = 200;
+
 const keysOf = list => list.map(({ key }) => key);
+
+const PART_SCHEMA = {
+  type: 'object',
+  properties: {
+    status: { type: 'string', enum: keysOf(PART_STATUSES) },
+    rusted: { type: 'boolean' },
+  },
+  required: ['status', 'rusted'],
+  additionalProperties: false,
+};
 
 // The JSON shape Claude must return. Structured outputs guarantee the shape;
 // `sanitizeAnalysis` still checks the values, because the page trusts them.
+// `targetBike` comes first, so the model names the bike it checks before it
+// checks any part.
 export const ANALYSIS_SCHEMA = {
   type: 'object',
   properties: {
@@ -25,21 +41,42 @@ export const ANALYSIS_SCHEMA = {
       type: 'boolean',
       description: 'True if the photo shows a bicycle.',
     },
+    targetBike: {
+      type: 'string',
+      description:
+        'The bike you checked: where it is in the photo and its color, e.g. "front bike, left of center, blue frame". Empty if no bike.',
+    },
+    otherBikesVisible: {
+      type: 'boolean',
+      description: 'True if any other bike shows in the photo.',
+    },
+    parts: {
+      type: 'object',
+      properties: Object.fromEntries(
+        PARTS.map(({ key }) => [key, PART_SCHEMA]),
+      ),
+      required: keysOf(PARTS),
+      additionalProperties: false,
+    },
+    rustOverHalf: {
+      type: 'boolean',
+      description:
+        'True if rust covers more than half of the target bike, including handlebars, pedals, and frame.',
+    },
+    unusableOrCrushed: {
+      type: 'boolean',
+      description: 'True if the target bike is crushed or clearly unusable.',
+    },
     colorBrand: {
       type: 'string',
       description:
-        'The main color and, if legible, the brand, e.g. "Blue Trek". Empty if no bike.',
-    },
-    conditions: {
-      type: 'array',
-      items: { type: 'string', enum: keysOf(CONDITIONS) },
-      description: 'Each derelict condition the photo clearly shows.',
+        'The main color and, if legible, the brand of the target bike, e.g. "Blue Trek". Empty if no bike.',
     },
     // Structured outputs reject an `enum` under `type: ['string', 'null']`,
     // so a choice that can be null is an `anyOf`.
     chainedTo: {
       anyOf: [{ type: 'string', enum: keysOf(CHAINED_TO) }, { type: 'null' }],
-      description: 'What the bike is locked to, or null if not visible.',
+      description: 'What the target bike is locked to, or null if not visible.',
     },
     bikeLocation: {
       anyOf: [
@@ -57,8 +94,12 @@ export const ANALYSIS_SCHEMA = {
   },
   required: [
     'isBike',
+    'targetBike',
+    'otherBikesVisible',
+    'parts',
+    'rustOverHalf',
+    'unusableOrCrushed',
     'colorBrand',
-    'conditions',
     'chainedTo',
     'bikeLocation',
     'description',
@@ -75,9 +116,26 @@ const describeChoices = list =>
 
 export const SYSTEM_PROMPT = `You fill in New York City's 311 report for an abandoned bike chained to public property. You look at one photo and return the form fields as JSON.
 
-Derelict conditions. Pick only the conditions the photo clearly shows. The City removes a bike only when two or more apply, so do not guess to reach two.
-${describeChoices(CONDITIONS)}
+Step 1: Choose the target bike.
+The photo is about one bike: usually the bike nearest the camera, the most central, and the sharpest. Other bikes often stand behind it or are locked to the same rack or pole. Describe the target bike in targetBike. Check only the target bike in all later steps. Set otherBikesVisible to true if any other bike shows.
 
+Step 2: Check each part of the target bike.
+${describeChoices(PARTS)}
+
+Before you give a part a status, trace it to the target bike's frame. A wheel belongs to the target bike only if it sits in the target bike's fork or rear dropouts. Handlebars belong to it only if they sit in its stem. A wheel, seat, or handlebar of a bike behind the target can show through the target's frame. That part does not belong to the target bike.
+
+Give each part one status:
+- ok: the part is on the target bike and is not visibly damaged.
+- missing: you can see where the part should attach, and it is empty. Examples: an empty fork or dropouts, a stem with no handlebars, a bare crank arm with no pedal, a chainring with no chain.
+- damaged: the part is on the target bike but is bent, broken, or crushed. Examples: bent rims, broken or missing spokes, a bent fork or frame, twisted handlebars, a broken pedal.
+- not_visible: you cannot see the part well enough to decide. Use this when another bike, a pole, or the edge of the photo hides the part. Never use missing for a part that is only hidden.
+
+Set rusted to true for a part only if rust clearly shows on that part. A flat tire alone is not damage.
+
+Step 3: Overall condition.
+Set rustOverHalf to true only if rust covers more than half of the target bike, including handlebars, pedals, and frame. Set unusableOrCrushed to true only if the target bike is crushed, or is so broken that no one could ride it.
+
+Step 4: The other fields.
 What the bike is chained to:
 ${describeChoices(CHAINED_TO)}
 
@@ -86,13 +144,46 @@ ${describeChoices(BIKE_LOCATIONS)}
 
 Use null for chainedTo or bikeLocation when the photo does not show it. Most photos do not show bikeLocation.
 
-Write the description for a City inspector who must find the bike. State the color and brand, what it is locked to, and the visible damage. Do not invent an address or details you cannot see. Keep it under 400 characters.
+Write the description for a City inspector who must find the bike. State the color and brand of the target bike, what it is locked to, and its missing, damaged, and rusted parts. If other bikes are near it, say how to tell the target bike apart. Do not invent an address or details you cannot see. Keep it under 400 characters.
 
-If the photo shows no bicycle, set isBike to false, leave colorBrand and description empty, and return no conditions.`;
+If the photo shows no bicycle, set isBike to false, leave targetBike, colorBrand, and description empty, and give every part the status not_visible.`;
+
+// The parts that 311 names for each condition. "Missing Parts" names
+// handlebars, pedals, the rear wheel, and the chain. A missing front wheel or
+// seat does not count toward it.
+const MISSING_PARTS = ['handlebars', 'pedals', 'rear_wheel', 'chain'];
+const DAMAGEABLE_PARTS = [
+  'handlebars',
+  'pedals',
+  'front_wheel',
+  'rear_wheel',
+  'frame',
+];
+
+/**
+ * Turn the part-by-part check into 311's conditions, in 311's order. A part
+ * that is not visible counts toward no condition.
+ */
+export const deriveConditions = ({
+  parts,
+  rustOverHalf,
+  unusableOrCrushed,
+}) => {
+  const has = (keys, status) => keys.some(key => parts[key]?.status === status);
+  const met = {
+    damaged: has(DAMAGEABLE_PARTS, 'damaged'),
+    missing_parts: has(MISSING_PARTS, 'missing'),
+    // 311: "Rusted bicycle chain and over 50% of the bike".
+    rusted: parts.chain?.rusted === true && rustOverHalf === true,
+    unusable: unusableOrCrushed === true,
+  };
+  return keysOf(CONDITIONS).filter(key => met[key]);
+};
 
 /**
  * Keep only the values the page can show. A value outside the form's choices
- * becomes empty, and text is cut to 311's limits.
+ * becomes empty, and text is cut to 311's limits. The conditions come from the
+ * parts, not from the model.
  */
 export const sanitizeAnalysis = raw => {
   const pick = (value, list) =>
@@ -100,15 +191,32 @@ export const sanitizeAnalysis = raw => {
   const text = (value, maxLength) =>
     typeof value === 'string' ? value.trim().slice(0, maxLength) : '';
 
-  const conditionKeys = new Set(
-    Array.isArray(raw?.conditions) ? raw.conditions : [],
+  const isBike = raw?.isBike === true;
+  const parts = Object.fromEntries(
+    PARTS.map(({ key }) => {
+      const part = raw?.parts?.[key];
+      return [
+        key,
+        {
+          status:
+            (isBike && pick(part?.status, PART_STATUSES)) || 'not_visible',
+          rusted: isBike && part?.rusted === true,
+        },
+      ];
+    }),
   );
+  const rustOverHalf = isBike && raw?.rustOverHalf === true;
+  const unusableOrCrushed = isBike && raw?.unusableOrCrushed === true;
 
   return {
-    isBike: raw?.isBike === true,
+    isBike,
+    targetBike: text(raw?.targetBike, MAX_TARGET_BIKE_LENGTH),
+    otherBikesVisible: raw?.otherBikesVisible === true,
+    parts,
+    rustOverHalf,
+    unusableOrCrushed,
     colorBrand: text(raw?.colorBrand, MAX_COLOR_BRAND_LENGTH),
-    // Keep 311's order, which also drops repeats.
-    conditions: keysOf(CONDITIONS).filter(key => conditionKeys.has(key)),
+    conditions: deriveConditions({ parts, rustOverHalf, unusableOrCrushed }),
     chainedTo: pick(raw?.chainedTo, CHAINED_TO),
     bikeLocation: pick(raw?.bikeLocation, BIKE_LOCATIONS),
     description: text(raw?.description, MAX_DESCRIPTION_LENGTH),
@@ -160,7 +268,9 @@ export default async function analyzeBikePhoto({ client, buffer }) {
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: {
-        effort: 'medium',
+        // The part-by-part check is careful visual work, so it gets more
+        // thinking than the default `medium`.
+        effort: 'high',
         format: { type: 'json_schema', schema: ANALYSIS_SCHEMA },
       },
       system: SYSTEM_PROMPT,

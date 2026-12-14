@@ -15,11 +15,21 @@ import {
   MAX_PHOTO_BYTES,
   MIN_CONDITIONS,
   NYC311_FORM_URL,
+  PART_STATUSES,
+  PARTS,
 } from '../../abandonedBikes/constants.js';
 import reportText, {
   toDateTimeLocal,
 } from '../../abandonedBikes/reportText.js';
 import s from './AbandonedBikes.css';
+
+// The style of each status in the part check. A part that is present gets
+// none.
+const PART_STATUS_CLASSES = {
+  missing: s['part-missing'],
+  damaged: s['part-damaged'],
+  not_visible: s['part-not-visible'],
+};
 
 const errorMessage = error =>
   error?.response?.data?.error?.message ||
@@ -71,6 +81,8 @@ class AbandonedBikes extends React.Component {
       // The names of the fields the photo filled, for the "from photo" marks.
       fromPhoto: [],
       copyNotice: null,
+      // The part-by-part check behind the conditions, or null.
+      partCheck: null,
 
       ...EMPTY_REPORT,
     };
@@ -181,6 +193,7 @@ class AbandonedBikes extends React.Component {
       coordinates: null,
       fromPhoto: [],
       copyNotice: null,
+      partCheck: null,
     });
 
     this.readMetadata(photoId, file);
@@ -258,7 +271,17 @@ class AbandonedBikes extends React.Component {
       if (!this.mounted || photoId !== this.photoId) {
         return;
       }
-      this.setState({ isAnalyzing: false, notABike: !data.isBike });
+      this.setState({
+        isAnalyzing: false,
+        notABike: !data.isBike,
+        partCheck: data.isBike
+          ? {
+              targetBike: data.targetBike,
+              otherBikesVisible: data.otherBikesVisible,
+              parts: data.parts,
+            }
+          : null,
+      });
       if (data.isBike) {
         this.fillFromPhoto(photoId, {
           description: data.description,
@@ -406,6 +429,45 @@ class AbandonedBikes extends React.Component {
           </p>
         )}
       </section>
+    );
+  };
+
+  // What the photo analysis saw, part by part. The conditions above come
+  // from these results, so the user can check each one against the photo.
+  renderPartCheck = () => {
+    const { partCheck } = this.state;
+    if (!partCheck) {
+      return null;
+    }
+    const statusLabel = key =>
+      PART_STATUSES.find(status => status.key === key)?.label || key;
+    return (
+      <div className={s['part-check']}>
+        <p className={s.hint}>
+          Part check from the photo
+          {partCheck.targetBike ? ` (${partCheck.targetBike})` : ''}:
+        </p>
+        {partCheck.otherBikesVisible && (
+          <p className={s.hint}>
+            Other bikes show in the photo. Only the bike named above was
+            checked.
+          </p>
+        )}
+        <ul>
+          {PARTS.map(({ key, label }) => {
+            const part = partCheck.parts?.[key];
+            if (!part) {
+              return null;
+            }
+            return (
+              <li key={key} className={PART_STATUS_CLASSES[part.status]}>
+                {label}: {statusLabel(part.status)}
+                {part.rusted ? ', rusted' : ''}
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     );
   };
 
@@ -566,6 +628,7 @@ class AbandonedBikes extends React.Component {
                 </label>
               ))}
             </div>
+            {this.renderPartCheck()}
             {conditions.length < MIN_CONDITIONS && (
               <span className={s.warning}>
                 The City removes a bike only when it matches two or more

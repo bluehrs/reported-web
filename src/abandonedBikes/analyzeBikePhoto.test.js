@@ -6,6 +6,7 @@ import sharp from 'sharp';
 import analyzeBikePhoto, {
   ANALYSIS_SCHEMA,
   MODEL,
+  deriveConditions,
   sanitizeAnalysis,
 } from './analyzeBikePhoto.js';
 
@@ -16,10 +17,24 @@ const makePhoto = ({ width = 4000, height = 3000 } = {}) =>
     .jpeg()
     .toBuffer();
 
+const OK = { status: 'ok', rusted: false };
+
 const ANALYSIS = {
   isBike: true,
+  targetBike: 'front bike, center, blue frame',
+  otherBikesVisible: true,
+  parts: {
+    frame: { status: 'ok', rusted: true },
+    front_wheel: OK,
+    rear_wheel: { status: 'missing', rusted: false },
+    handlebars: { status: 'ok', rusted: true },
+    seat: OK,
+    pedals: OK,
+    chain: { status: 'ok', rusted: true },
+  },
+  rustOverHalf: true,
+  unusableOrCrushed: false,
   colorBrand: 'Blue Trek',
-  conditions: ['rusted', 'missing_parts'],
   chainedTo: 'parking_meter',
   bikeLocation: null,
   description: 'Blue Trek locked to a parking meter. Rear wheel missing.',
@@ -47,7 +62,7 @@ describe('analyzeBikePhoto', () => {
 
     expect(fields).toEqual({
       ...ANALYSIS,
-      // 311's order: Missing Parts before Rusted.
+      // From the parts, in 311's order: Missing Parts before Rusted.
       conditions: ['missing_parts', 'rusted'],
     });
 
@@ -97,24 +112,117 @@ describe('analyzeBikePhoto', () => {
   });
 });
 
+describe('deriveConditions', () => {
+  const allOk = {
+    frame: OK,
+    front_wheel: OK,
+    rear_wheel: OK,
+    handlebars: OK,
+    seat: OK,
+    pedals: OK,
+    chain: OK,
+  };
+  const conditionsFor = ({
+    parts = {},
+    rustOverHalf = false,
+    unusableOrCrushed = false,
+  } = {}) =>
+    deriveConditions({
+      parts: { ...allOk, ...parts },
+      rustOverHalf,
+      unusableOrCrushed,
+    });
+
+  it('finds no condition on a whole bike', () => {
+    expect(conditionsFor()).toEqual([]);
+  });
+
+  it('does not count a part hidden behind another bike as missing', () => {
+    expect(
+      conditionsFor({
+        parts: {
+          rear_wheel: { status: 'not_visible', rusted: false },
+          chain: { status: 'not_visible', rusted: false },
+        },
+      }),
+    ).toEqual([]);
+  });
+
+  it('counts only the missing parts that 311 names', () => {
+    const missing = { status: 'missing', rusted: false };
+    expect(
+      conditionsFor({ parts: { front_wheel: missing, seat: missing } }),
+    ).toEqual([]);
+    expect(conditionsFor({ parts: { pedals: missing } })).toEqual([
+      'missing_parts',
+    ]);
+  });
+
+  it('counts a damaged wheel or frame, but not a damaged seat', () => {
+    const damaged = { status: 'damaged', rusted: false };
+    expect(conditionsFor({ parts: { seat: damaged } })).toEqual([]);
+    expect(conditionsFor({ parts: { front_wheel: damaged } })).toEqual([
+      'damaged',
+    ]);
+  });
+
+  it('needs a rusted chain and rust on over half the bike for Rusted', () => {
+    const rustyChain = { chain: { status: 'ok', rusted: true } };
+    expect(conditionsFor({ parts: rustyChain })).toEqual([]);
+    expect(conditionsFor({ rustOverHalf: true })).toEqual([]);
+    expect(conditionsFor({ parts: rustyChain, rustOverHalf: true })).toEqual([
+      'rusted',
+    ]);
+  });
+
+  it('lists every condition met, in the order of the 311 form', () => {
+    expect(
+      conditionsFor({
+        parts: {
+          frame: { status: 'damaged', rusted: true },
+          chain: { status: 'missing', rusted: false },
+        },
+        unusableOrCrushed: true,
+      }),
+    ).toEqual(['damaged', 'missing_parts', 'unusable']);
+  });
+});
+
 describe('sanitizeAnalysis', () => {
   it('drops values outside the form choices and cuts long text', () => {
-    expect(
-      sanitizeAnalysis({
-        isBike: 'yes',
-        colorBrand: ` ${'x'.repeat(500)} `,
-        conditions: ['rusted', 'rusted', 'stolen'],
-        chainedTo: 'fire hydrant',
-        bikeLocation: 'opposite',
-        description: 42,
-      }),
-    ).toEqual({
-      isBike: false,
+    const fields = sanitizeAnalysis({
+      isBike: true,
+      targetBike: 'front bike',
+      parts: { frame: { status: 'stolen', rusted: 'yes' } },
+      colorBrand: ` ${'x'.repeat(500)} `,
+      chainedTo: 'fire hydrant',
+      bikeLocation: 'opposite',
+      description: 42,
+    });
+    expect(fields).toMatchObject({
+      isBike: true,
+      otherBikesVisible: false,
       colorBrand: 'x'.repeat(100),
-      conditions: ['rusted'],
+      conditions: [],
       chainedTo: null,
       bikeLocation: 'opposite',
       description: '',
     });
+    // An unknown status and every absent part become not visible.
+    expect(Object.values(fields.parts)).toEqual(
+      Array(7).fill({ status: 'not_visible', rusted: false }),
+    );
+  });
+
+  it('reports no part and no condition when there is no bike', () => {
+    const fields = sanitizeAnalysis({
+      ...ANALYSIS,
+      isBike: false,
+      unusableOrCrushed: true,
+    });
+    expect(fields.conditions).toEqual([]);
+    expect(Object.values(fields.parts)).toEqual(
+      Array(7).fill({ status: 'not_visible', rusted: false }),
+    );
   });
 });
