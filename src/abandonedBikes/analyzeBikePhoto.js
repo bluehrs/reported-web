@@ -124,16 +124,25 @@ ${describeChoices(PARTS)}
 
 Before you give a part a status, trace it to the target bike's frame. A wheel belongs to the target bike only if it sits in the target bike's fork or rear dropouts. Handlebars belong to it only if they sit in its stem. A wheel, seat, or handlebar of a bike behind the target can show through the target's frame. That part does not belong to the target bike.
 
+For each part, find the place on the target bike where the part attaches:
+- Seat: the top end of the seat tube, the tube that rises from the pedals toward the seat.
+- Front wheel: the fork dropouts.
+- Rear wheel: the rear dropouts.
+- Handlebars: the stem on top of the fork.
+- Pedals: the ends of the crank arms.
+- Chain: the chainring next to the pedals.
+Decide the status from that place. A strap, cord, bag, or lock that hangs on the place does not stand in for the part.
+
 Give each part one status:
 - ok: the part is on the target bike and is not visibly damaged.
-- missing: you can see where the part should attach, and it is empty. Examples: an empty fork or dropouts, a stem with no handlebars, a bare crank arm with no pedal, a chainring with no chain.
+- missing: the place where the part attaches shows, and the part is not there. Examples: an open seat tube with no seat post rising from it, an empty fork or dropouts, a stem with no handlebars, a bare crank arm with no pedal, a chainring with no chain.
 - damaged: the part is on the target bike but is bent, broken, or crushed. Examples: bent rims, broken or missing spokes, a bent fork or frame, twisted handlebars, a broken pedal.
-- not_visible: you cannot see the part well enough to decide. Use this when another bike, a pole, or the edge of the photo hides the part. Never use missing for a part that is only hidden.
+- not_visible: the place where the part attaches is hidden, so you cannot tell. Use this only when another bike, a pole, or the edge of the photo hides that place. If the place shows and is empty, the status is missing, even when other objects hide some of the area around it.
 
 Set rusted to true for a part only if rust clearly shows on that part. A flat tire alone is not damage.
 
 Step 3: Overall condition.
-Set rustOverHalf to true only if rust covers more than half of the target bike, including handlebars, pedals, and frame. Set unusableOrCrushed to true only if the target bike is crushed, or is so broken that no one could ride it.
+Set rustOverHalf to true only if rust covers more than half of the target bike, including handlebars, pedals, and frame. Set unusableOrCrushed to true if the target bike is crushed, or is so broken that no one could ride it. A missing part also makes the bike unusable, and the server adds that rule itself, so judge only crushing and other damage here.
 
 Step 4: The other fields.
 What the bike is chained to:
@@ -148,10 +157,8 @@ Write the description for a City inspector who must find the bike. State the col
 
 If the photo shows no bicycle, set isBike to false, leave targetBike, colorBrand, and description empty, and give every part the status not_visible.`;
 
-// The parts that 311 names for each condition. "Missing Parts" names
-// handlebars, pedals, the rear wheel, and the chain. A missing front wheel or
-// seat does not count toward it.
-const MISSING_PARTS = ['handlebars', 'pedals', 'rear_wheel', 'chain'];
+// The parts that count toward "Damaged", from 311's text: handlebars,
+// pedals, spokes, frame, or rims. A damaged seat or chain does not count.
 const DAMAGEABLE_PARTS = [
   'handlebars',
   'pedals',
@@ -163,6 +170,10 @@ const DAMAGEABLE_PARTS = [
 /**
  * Turn the part-by-part check into 311's conditions, in 311's order. A part
  * that is not visible counts toward no condition.
+ *
+ * A missing part of any of the seven parts, the seat and front wheel
+ * included, is both "Missing Parts" and "Unusable": no one can ride a bike
+ * with a part gone. 311's own text for "Missing Parts" names fewer parts.
  */
 export const deriveConditions = ({
   parts,
@@ -170,12 +181,13 @@ export const deriveConditions = ({
   unusableOrCrushed,
 }) => {
   const has = (keys, status) => keys.some(key => parts[key]?.status === status);
+  const anyMissing = has(keysOf(PARTS), 'missing');
   const met = {
     damaged: has(DAMAGEABLE_PARTS, 'damaged'),
-    missing_parts: has(MISSING_PARTS, 'missing'),
+    missing_parts: anyMissing,
     // 311: "Rusted bicycle chain and over 50% of the bike".
     rusted: parts.chain?.rusted === true && rustOverHalf === true,
-    unusable: unusableOrCrushed === true,
+    unusable: anyMissing || unusableOrCrushed === true,
   };
   return keysOf(CONDITIONS).filter(key => met[key]);
 };

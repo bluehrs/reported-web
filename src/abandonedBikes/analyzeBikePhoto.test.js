@@ -62,8 +62,9 @@ describe('analyzeBikePhoto', () => {
 
     expect(fields).toEqual({
       ...ANALYSIS,
-      // From the parts, in 311's order: Missing Parts before Rusted.
-      conditions: ['missing_parts', 'rusted'],
+      // From the parts, in 311's order. The missing rear wheel is both
+      // Missing Parts and Unusable.
+      conditions: ['missing_parts', 'rusted', 'unusable'],
     });
 
     const request = client.beta.messages.create.mock.calls[0][0];
@@ -148,14 +149,20 @@ describe('deriveConditions', () => {
     ).toEqual([]);
   });
 
-  it('counts only the missing parts that 311 names', () => {
-    const missing = { status: 'missing', rusted: false };
+  it.each([
+    'frame',
+    'front_wheel',
+    'rear_wheel',
+    'handlebars',
+    'seat',
+    'pedals',
+    'chain',
+  ])('counts a missing %s as Missing Parts and Unusable', part => {
     expect(
-      conditionsFor({ parts: { front_wheel: missing, seat: missing } }),
-    ).toEqual([]);
-    expect(conditionsFor({ parts: { pedals: missing } })).toEqual([
-      'missing_parts',
-    ]);
+      conditionsFor({
+        parts: { [part]: { status: 'missing', rusted: false } },
+      }),
+    ).toEqual(['missing_parts', 'unusable']);
   });
 
   it('counts a damaged wheel or frame, but not a damaged seat', () => {
@@ -185,6 +192,10 @@ describe('deriveConditions', () => {
         unusableOrCrushed: true,
       }),
     ).toEqual(['damaged', 'missing_parts', 'unusable']);
+  });
+
+  it('marks a crushed bike Unusable with no part missing', () => {
+    expect(conditionsFor({ unusableOrCrushed: true })).toEqual(['unusable']);
   });
 });
 
