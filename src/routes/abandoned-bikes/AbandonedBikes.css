@@ -1,0 +1,224 @@
+.root {
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 24px 16px 64px;
+}
+
+.intro h1 {
+  margin: 0 0 8px;
+  font-size: 1.75rem;
+}
+
+.intro p {
+  margin: 0 0 20px;
+  color: #444;
+  line-height: 1.5;
+}
+
+.card {
+  border: 1px solid #d8d8d8;
+  border-radius: 10px;
+  padding: 20px;
+  margin-bottom: 20px;
+  background: #fff;
+}
+
+.card h2 {
+  margin: 0 0 12px;
+  font-size: 1.15rem;
+}
+
+.section {
+  border: 0;
+  margin: 0 0 20px;
+  padding: 0;
+}
+
+.section legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.field label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.field input[type='text'],
+.field input[type='email'],
+.field input[type='password'],
+.field input[type='datetime-local'],
+.field select,
+.field textarea,
+.summary {
+  padding: 8px 10px;
+  border: 1px solid #bbb;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-family: inherit;
+  background: #fff;
+}
+
+.field input:focus,
+.field select:focus,
+.field textarea:focus {
+  outline: 2px solid #1f6feb;
+  outline-offset: 1px;
+}
+
+.field-label {
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.choices {
+  display: flex;
+  gap: 20px;
+}
+
+.choices label,
+.conditions label {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 8px;
+  font-weight: normal;
+  font-size: 1rem;
+}
+
+.conditions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.check {
+  margin-top: 4px;
+}
+
+.condition-hint {
+  display: block;
+  color: #666;
+  font-size: 0.85rem;
+}
+
+.provenance {
+  color: #666;
+  font-size: 0.9em;
+  font-weight: normal;
+}
+
+.hint {
+  color: #666;
+  font-size: 0.85rem;
+}
+
+.photo-input {
+  display: block;
+  margin-bottom: 12px;
+}
+
+.preview {
+  display: block;
+  max-width: 100%;
+  max-height: 360px;
+  border-radius: 8px;
+  border: 1px solid #d8d8d8;
+}
+
+.summary {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  font-family: ui-monospace, monospace;
+  font-size: 0.9rem;
+  background: #f7f7f7;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.button,
+.link-button {
+  border: 0;
+  border-radius: 6px;
+  padding: 10px 18px;
+  background: #1f6feb;
+  color: #fff;
+  font-size: 1rem;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.link-button {
+  background: #fff;
+  color: #1f6feb;
+  border: 1px solid #1f6feb;
+}
+
+.button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.error {
+  color: #b00020;
+  margin: 12px 0 0;
+  white-space: pre-wrap;
+}
+
+.warning {
+  color: #8a5a00;
+  font-size: 0.9rem;
+}
+
+p.warning {
+  margin: 12px 0 0;
+}
+
+.notice {
+  color: #555;
+  margin: 12px 0 0;
+}
+
+.spinner {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  margin-right: 8px;
+  border: 2px solid #c9d6ea;
+  border-top-color: #1f6feb;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+  vertical-align: -2px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.login-links {
+  margin-top: 14px;
+  color: #555;
+  font-size: 0.9rem;
+}
+
+.login-links a {
+  color: #1f6feb;
+}

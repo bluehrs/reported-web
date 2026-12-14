@@ -65,6 +65,7 @@ const context = {
   cookies,
   sessionPresent: window.App.sessionPresent,
   enablePotholes: window.App.enablePotholes,
+  enableAbandonedBikes: window.App.enableAbandonedBikes,
 };
 
 // insertCss function for client-side rendering

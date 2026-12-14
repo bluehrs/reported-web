@@ -22,6 +22,7 @@ import multer from 'multer';
 import StyleContext from 'isomorphic-style-loader/StyleContext';
 import * as Sentry from '@sentry/node';
 
+import Anthropic from '@anthropic-ai/sdk';
 import { geosearch } from './geoclient.js';
 import getVehicleType from './getVehicleType.js';
 import srlookup from './srlookup.js';
@@ -68,6 +69,8 @@ import { relayEnvelope } from './sentryTunnel.js';
 import requestLogging from './requestLogging.js';
 import createJobQueue from './potholes/jobQueue.js';
 import installPotholesApi from './potholes/potholesApi.js';
+import installAbandonedBikesApi from './abandonedBikes/abandonedBikesApi.js';
+import analyzeBikePhoto from './abandonedBikes/analyzeBikePhoto.js';
 import submitPothole from './potholes/submitPothole.js';
 
 // `process.env.BUILD_COMMIT` is not a config var: the build replaces it with
@@ -128,6 +131,7 @@ const {
   POTHOLES_FINAL_SUBMIT,
   POTHOLES_UNLIMITED_EMAILS,
   POTHOLES_QUEUE_MAX_WAITING,
+  ENABLE_ABANDONED_BIKES,
 } = process.env;
 
 // http://docs.parseplatform.org/js/guide/#getting-started
@@ -158,6 +162,12 @@ const potholesUnlimitedEmails = (POTHOLES_UNLIMITED_EMAILS || '')
   .map(email => email.trim().toLowerCase())
   .filter(Boolean);
 const potholesQueueMaxWaiting = Number(POTHOLES_QUEUE_MAX_WAITING) || 10;
+
+// The abandoned bike page and its photo analysis. `ENABLE_ABANDONED_BIKES`
+// exposes both. The analysis calls Claude, and the SDK reads its credential
+// from `ANTHROPIC_API_KEY`. The client exists only when the page is on.
+const enableAbandonedBikes = ENABLE_ABANDONED_BIKES === 'true';
+const anthropic = enableAbandonedBikes ? new Anthropic() : null;
 
 // The pull request or branch this deployment came from, so the banner can
 // link back to it. Heroku sets these config vars on review apps only, so
@@ -362,6 +372,13 @@ installPotholesApi(app, {
   authenticateRequest,
   handlePromiseRejection,
   unlimitedEmails: potholesUnlimitedEmails,
+});
+
+installAbandonedBikesApi(app, {
+  enabled: enableAbandonedBikes,
+  analyze: ({ buffer }) => analyzeBikePhoto({ client: anthropic, buffer }),
+  authenticateRequest,
+  handlePromiseRejection,
 });
 
 app.use('/submissions', (req, res) => {
@@ -808,6 +825,7 @@ app.get('/{*splat}', async (req, res, next) => {
       sessionPresent,
       sessionUserFields,
       enablePotholes,
+      enableAbandonedBikes,
       // The twins below are wild, be careful!
       pathname: req.path,
       query: req.query,
@@ -853,6 +871,7 @@ app.get('/{*splat}', async (req, res, next) => {
       // how hydration learns the request was logged in.
       sessionPresent,
       enablePotholes,
+      enableAbandonedBikes,
     };
 
     const html = ReactDOM.renderToStaticMarkup(<Html {...data} />);

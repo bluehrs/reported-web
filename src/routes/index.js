@@ -24,6 +24,14 @@ const routes = {
         import(/* webpackChunkName: 'potholes' */ './potholes/index.js'),
     },
 
+    {
+      path: '/abandoned-bikes',
+      load: () =>
+        import(
+          /* webpackChunkName: 'abandoned-bikes' */ './abandoned-bikes/index.js'
+        ),
+    },
+
     // Wildcard routes, e.g. { path: '(.*)', ... } (must go last)
     {
       path: '(.*)',

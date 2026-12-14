@@ -29,6 +29,9 @@ const ContextType = {
   sessionUserFields: PropTypes.object,
   // Whether this deployment exposes /potholes. Comes from ENABLE_POTHOLES.
   enablePotholes: PropTypes.bool,
+  // Whether this deployment exposes /abandoned-bikes. Comes from
+  // ENABLE_ABANDONED_BIKES.
+  enableAbandonedBikes: PropTypes.bool,
 };
 
 /**
