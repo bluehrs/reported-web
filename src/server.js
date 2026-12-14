@@ -132,6 +132,7 @@ const {
   POTHOLES_UNLIMITED_EMAILS,
   POTHOLES_QUEUE_MAX_WAITING,
   ENABLE_ABANDONED_BIKES,
+  ABANDONED_BIKES_REQUIRE_LOGIN,
 } = process.env;
 
 // http://docs.parseplatform.org/js/guide/#getting-started
@@ -168,6 +169,10 @@ const potholesQueueMaxWaiting = Number(POTHOLES_QUEUE_MAX_WAITING) || 10;
 // from `ANTHROPIC_API_KEY`. The client exists only when the page is on.
 const enableAbandonedBikes = ENABLE_ABANDONED_BIKES === 'true';
 const anthropic = enableAbandonedBikes ? new Anthropic() : null;
+// Each analysis is a paid Claude call, so a Reported login is required
+// unless `ABANDONED_BIKES_REQUIRE_LOGIN` is exactly `false`. A missing or
+// mistyped value keeps the login.
+const abandonedBikesRequireLogin = ABANDONED_BIKES_REQUIRE_LOGIN !== 'false';
 
 // The pull request or branch this deployment came from, so the banner can
 // link back to it. Heroku sets these config vars on review apps only, so
@@ -376,6 +381,7 @@ installPotholesApi(app, {
 
 installAbandonedBikesApi(app, {
   enabled: enableAbandonedBikes,
+  requireLogin: abandonedBikesRequireLogin,
   analyze: ({ buffer }) => analyzeBikePhoto({ client: anthropic, buffer }),
   authenticateRequest,
   handlePromiseRejection,
@@ -826,6 +832,7 @@ app.get('/{*splat}', async (req, res, next) => {
       sessionUserFields,
       enablePotholes,
       enableAbandonedBikes,
+      abandonedBikesRequireLogin,
       // The twins below are wild, be careful!
       pathname: req.path,
       query: req.query,
@@ -872,6 +879,7 @@ app.get('/{*splat}', async (req, res, next) => {
       sessionPresent,
       enablePotholes,
       enableAbandonedBikes,
+      abandonedBikesRequireLogin,
     };
 
     const html = ReactDOM.renderToStaticMarkup(<Html {...data} />);

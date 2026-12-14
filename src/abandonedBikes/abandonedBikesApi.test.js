@@ -32,12 +32,14 @@ const servers = [];
 
 const startApp = async ({
   enabled = true,
+  requireLogin,
   analyze = jest.fn(async () => FIELDS),
   auth = () => async () => ({ user: { id: 'u1' } }),
 } = {}) => {
   const app = express();
   installAbandonedBikesApi(app, {
     enabled,
+    requireLogin,
     analyze,
     authenticateRequest: auth,
     handlePromiseRejection,
@@ -95,6 +97,16 @@ describe('POST /api/abandoned-bikes/analyze', () => {
     const { base, analyze } = await startApp({ auth: unauthorized });
     expect((await postPhoto(base, PNG)).status).toBe(401);
     expect(analyze).not.toHaveBeenCalled();
+  });
+
+  it('analyzes without a session when the login is not required', async () => {
+    const auth = jest.fn(unauthorized);
+    const { base, analyze } = await startApp({ requireLogin: false, auth });
+    const response = await postPhoto(base, PNG);
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual(FIELDS);
+    expect(analyze).toHaveBeenCalledTimes(1);
+    expect(auth).not.toHaveBeenCalled();
   });
 
   it('answers 400 for a missing photo', async () => {

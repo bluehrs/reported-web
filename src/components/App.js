@@ -32,6 +32,9 @@ const ContextType = {
   // Whether this deployment exposes /abandoned-bikes. Comes from
   // ENABLE_ABANDONED_BIKES.
   enableAbandonedBikes: PropTypes.bool,
+  // Whether the photo analysis on /abandoned-bikes needs a Reported login.
+  // Comes from ABANDONED_BIKES_REQUIRE_LOGIN.
+  abandonedBikesRequireLogin: PropTypes.bool,
 };
 
 /**

@@ -19,14 +19,21 @@ const notFound = res => res.status(404).json({ error: 'Not found' });
  * Everything is injected so the handlers can be tested against a bare app:
  * `authenticateRequest` is the session adapter, `analyze` turns a photo
  * buffer into form fields, and `handlePromiseRejection` is the server's error
- * responder.
+ * responder. With `requireLogin` false, the route analyzes a photo without a
+ * session, and the rate limit is the only bound on the cost.
  */
 export default function installAbandonedBikesApi(
   app,
-  { enabled, analyze, authenticateRequest, handlePromiseRejection },
+  {
+    enabled,
+    requireLogin = true,
+    analyze,
+    authenticateRequest,
+    handlePromiseRejection,
+  },
 ) {
-  // Each analysis is a paid Claude call. A login is required, and this limit
-  // stops one client from running up the bill.
+  // Each analysis is a paid Claude call. This limit stops one client from
+  // running up the bill.
   const analyzeLimiter = rateLimit({
     windowMs: 60 * 1000,
     limit: 10,
@@ -55,7 +62,9 @@ export default function installAbandonedBikesApi(
           );
         }
 
-        const { user } = await authenticateRequest(req, res)();
+        const user = requireLogin
+          ? (await authenticateRequest(req, res)()).user
+          : null;
 
         const buffer = req.file?.buffer;
         if (!buffer || buffer.length === 0) {
@@ -69,7 +78,7 @@ export default function installAbandonedBikesApi(
 
         const fields = await analyze({ buffer });
         console.info('[abandoned-bikes] photo analyzed', {
-          userId: user.id,
+          userId: user?.id ?? null,
           isBike: fields.isBike,
           conditions: fields.conditions.length,
         });

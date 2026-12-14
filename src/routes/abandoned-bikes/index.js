@@ -3,7 +3,12 @@ import Layout from '../../components/Layout/Layout.js';
 import AbandonedBikes from './AbandonedBikes.js';
 import notFoundAction from '../not-found/index.js';
 
-async function action({ commitHash, sessionPresent, enableAbandonedBikes }) {
+async function action({
+  commitHash,
+  sessionPresent,
+  enableAbandonedBikes,
+  abandonedBikesRequireLogin,
+}) {
   if (!enableAbandonedBikes) {
     return notFoundAction();
   }
@@ -16,6 +21,7 @@ async function action({ commitHash, sessionPresent, enableAbandonedBikes }) {
         <AbandonedBikes
           commitHash={commitHash}
           initialLoggedIn={Boolean(sessionPresent)}
+          requireLogin={abandonedBikesRequireLogin !== false}
         />
       </Layout>
     ),

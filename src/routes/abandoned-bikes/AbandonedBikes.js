@@ -48,6 +48,7 @@ class AbandonedBikes extends React.Component {
   static propTypes = {
     commitHash: PropTypes.string.isRequired,
     initialLoggedIn: PropTypes.bool.isRequired,
+    requireLogin: PropTypes.bool.isRequired,
   };
 
   constructor(props) {
@@ -687,7 +688,7 @@ class AbandonedBikes extends React.Component {
           </p>
         </header>
 
-        {!this.state.loggedIn && this.renderLogin()}
+        {this.props.requireLogin && !this.state.loggedIn && this.renderLogin()}
         {this.renderPhoto()}
         {this.renderForm()}
         {this.renderSend()}
