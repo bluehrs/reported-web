@@ -35,14 +35,17 @@ export const ANALYSIS_SCHEMA = {
       items: { type: 'string', enum: keysOf(CONDITIONS) },
       description: 'Each derelict condition the photo clearly shows.',
     },
+    // Structured outputs reject an `enum` under `type: ['string', 'null']`,
+    // so a choice that can be null is an `anyOf`.
     chainedTo: {
-      type: ['string', 'null'],
-      enum: [...keysOf(CHAINED_TO), null],
+      anyOf: [{ type: 'string', enum: keysOf(CHAINED_TO) }, { type: 'null' }],
       description: 'What the bike is locked to, or null if not visible.',
     },
     bikeLocation: {
-      type: ['string', 'null'],
-      enum: [...keysOf(BIKE_LOCATIONS), null],
+      anyOf: [
+        { type: 'string', enum: keysOf(BIKE_LOCATIONS) },
+        { type: 'null' },
+      ],
       description:
         'Where the bike is relative to the nearest street address, or null if the photo does not show it.',
     },
