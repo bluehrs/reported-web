@@ -16,7 +16,9 @@ import {
   MIN_CONDITIONS,
   NYC311_FORM_URL,
 } from '../../abandonedBikes/constants.js';
-import reportText, { toDateTimeLocal } from '../../abandonedBikes/reportText.js';
+import reportText, {
+  toDateTimeLocal,
+} from '../../abandonedBikes/reportText.js';
 import s from './AbandonedBikes.css';
 
 const errorMessage = error =>
@@ -188,9 +190,7 @@ class AbandonedBikes extends React.Component {
   // browser. The server gets the photo without them.
   readMetadata = async (photoId, file) => {
     const [parsed, gps] = await Promise.all([
-      exifr
-        .parse(file, ['DateTimeOriginal', 'CreateDate'])
-        .catch(() => null),
+      exifr.parse(file, ['DateTimeOriginal', 'CreateDate']).catch(() => null),
       exifr.gps(file).catch(() => null),
     ]);
 
@@ -272,13 +272,13 @@ class AbandonedBikes extends React.Component {
         return;
       }
       const loggedOut = error?.response?.status === 401;
-      this.setState({
+      this.setState(state => ({
         isAnalyzing: false,
-        loggedIn: !loggedOut && this.state.loggedIn,
+        loggedIn: !loggedOut && state.loggedIn,
         analysisError: loggedOut
           ? 'Log in to have the photo read.'
           : errorMessage(error),
-      });
+      }));
     }
   };
 
@@ -308,8 +308,8 @@ class AbandonedBikes extends React.Component {
     <section className={s.card}>
       <h2>Log in to read the photo</h2>
       <p className={s.hint}>
-        The photo analysis is for Reported users. You can still fill in the
-        form by hand.
+        The photo analysis is for Reported users. You can still fill in the form
+        by hand.
       </p>
       <form onSubmit={this.handleLogIn}>
         <div className={s.field}>
@@ -363,20 +363,15 @@ class AbandonedBikes extends React.Component {
   );
 
   renderPhoto = () => {
-    const {
-      previewUrl,
-      isAnalyzing,
-      analysisError,
-      notABike,
-      photoFile,
-    } = this.state;
+    const { previewUrl, isAnalyzing, analysisError, notABike, photoFile } =
+      this.state;
     return (
       <section className={s.card}>
         <h2>1. Add a photo of the bike</h2>
         <p className={s.hint}>
-          Take the photo with location services on. The date, time, and
-          address come from the photo, and the bike details come from what the
-          photo shows.
+          Take the photo with location services on. The date, time, and address
+          come from the photo, and the bike details come from what the photo
+          shows.
         </p>
         <input
           className={s['photo-input']}
@@ -400,8 +395,8 @@ class AbandonedBikes extends React.Component {
         )}
         {notABike && (
           <p className={s.warning} role="alert">
-            No bike was found in this photo. Fill in the form by hand, or try
-            a closer photo.
+            No bike was found in this photo. Fill in the form by hand, or try a
+            closer photo.
           </p>
         )}
         {analysisError && (
@@ -441,7 +436,9 @@ class AbandonedBikes extends React.Component {
 
           <div className={s.field}>
             <label htmlFor="bikes-date">
-              <span>Date/Time Observed{this.fromPhotoMark('dateObserved')}</span>
+              <span>
+                Date/Time Observed{this.fromPhotoMark('dateObserved')}
+              </span>
               <input
                 id="bikes-date"
                 name="dateObserved"
@@ -556,7 +553,7 @@ class AbandonedBikes extends React.Component {
                   <input
                     id={`bikes-condition-${key}`}
                     type="checkbox"
-                  className={s.check}
+                    className={s.check}
                     value={key}
                     checked={conditions.includes(key)}
                     onChange={this.handleConditionChange}
@@ -680,8 +677,8 @@ class AbandonedBikes extends React.Component {
         <header className={s.intro}>
           <h1>Report an abandoned bike</h1>
           <p>
-            Add a photo of a bike that is chained to public property and left
-            to rot. We fill in{' '}
+            Add a photo of a bike that is chained to public property and left to
+            rot. We fill in{' '}
             <a href={NYC311_FORM_URL} target="_blank" rel="noopener noreferrer">
               the NYC311 abandoned bike form
             </a>{' '}

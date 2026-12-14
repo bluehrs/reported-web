@@ -65,7 +65,9 @@ export const ANALYSIS_SCHEMA = {
 
 const describeChoices = list =>
   list
-    .map(({ key, label, hint }) => `- ${key}: ${label}${hint ? ` (${hint})` : ''}`)
+    .map(
+      ({ key, label, hint }) => `- ${key}: ${label}${hint ? ` (${hint})` : ''}`,
+    )
     .join('\n');
 
 export const SYSTEM_PROMPT = `You fill in New York City's 311 report for an abandoned bike chained to public property. You look at one photo and return the form fields as JSON.
@@ -149,32 +151,32 @@ export default async function analyzeBikePhoto({ client, buffer }) {
   let response;
   try {
     response = await client.beta.messages.create({
-    model: MODEL,
-    max_tokens: 16000,
-    // A refusal on this model is retried on the fallback the API picks.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: {
-      effort: 'medium',
-      format: { type: 'json_schema', schema: ANALYSIS_SCHEMA },
-    },
-    system: SYSTEM_PROMPT,
-    messages: [
-      {
-        role: 'user',
-        content: [
-          {
-            type: 'image',
-            source: {
-              type: 'base64',
-              media_type: 'image/jpeg',
-              data: jpeg.toString('base64'),
-            },
-          },
-          { type: 'text', text: 'Fill in the 311 form from this photo.' },
-        ],
+      model: MODEL,
+      max_tokens: 16000,
+      // A refusal on this model is retried on the fallback the API picks.
+      betas: ['server-side-fallback-2026-07-01'],
+      fallbacks: 'default',
+      output_config: {
+        effort: 'medium',
+        format: { type: 'json_schema', schema: ANALYSIS_SCHEMA },
       },
-    ],
+      system: SYSTEM_PROMPT,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            {
+              type: 'image',
+              source: {
+                type: 'base64',
+                media_type: 'image/jpeg',
+                data: jpeg.toString('base64'),
+              },
+            },
+            { type: 'text', text: 'Fill in the 311 form from this photo.' },
+          ],
+        },
+      ],
     });
   } catch (error) {
     // An API error carries the API's own status. A 401 from a bad key must

@@ -62,8 +62,9 @@ describe('analyzeBikePhoto', () => {
 
     const image = request.messages[0].content[0];
     expect(image.source.media_type).toBe('image/jpeg');
-    const sent = await sharp(Buffer.from(image.source.data, 'base64'))
-      .metadata();
+    const sent = await sharp(
+      Buffer.from(image.source.data, 'base64'),
+    ).metadata();
     expect(Math.max(sent.width, sent.height)).toBe(1568);
     expect(sent.exif).toBeUndefined();
   });
@@ -92,7 +93,7 @@ describe('analyzeBikePhoto', () => {
     await expect(
       analyzeBikePhoto({ client, buffer: await makePhoto() }),
     ).rejects.toMatchObject({ status: 502 });
-    console.error.mockRestore(); // eslint-disable-line no-console
+    console.error.mockRestore();
   });
 });
 

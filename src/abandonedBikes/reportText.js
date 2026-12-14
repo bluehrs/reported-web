@@ -41,10 +41,7 @@ export default function reportText(fields) {
     ['Problem Detail', 'Chained to Public Property'],
     ['Date/Time Observed', formatObserved(fields.dateObserved)],
     ['Description', fields.description],
-    [
-      'Is this a recurring problem?',
-      fields.recurring ? 'Yes' : 'No/Unknown',
-    ],
+    ['Is this a recurring problem?', fields.recurring ? 'Yes' : 'No/Unknown'],
     ['Bike Location', labelOf(BIKE_LOCATIONS, fields.bikeLocation)],
     ['Bike Chained to', labelOf(CHAINED_TO, fields.chainedTo)],
     ['Derelict Bike Conditions', conditions.join(', ')],

@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  console.info.mockRestore(); // eslint-disable-line no-console
+  console.info.mockRestore();
   await Promise.all(
     servers.splice(0).map(
       server =>
